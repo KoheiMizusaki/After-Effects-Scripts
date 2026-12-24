@@ -21,8 +21,13 @@ var FadeOutEaseOut = false;
 	thisObj.orientation = "column";
 	thisObj.alignChildren = ["left", "top"];
 
+	// UIグループ作成
+	var group_FadeInOut = thisObj.add("panel", undefined, "Fade In/Out");
+	group_FadeInOut.orientation = "column";
+	group_FadeInOut.alignChildren = ["left", "top"];
+
 	// FadeIn設定
-	var group = thisObj.add("group");
+	var group = group_FadeInOut.add("group");
 	group.orientation = "row";
 	group.alignChildren = ["left", "center"];
 
@@ -52,7 +57,7 @@ var FadeOutEaseOut = false;
 	}
 
 	// FadeOut設定
-	var group = thisObj.add("group");
+	var group = group_FadeInOut.add("group");
 	group.orientation = "row";
 	group.alignChildren = ["left", "center"];
 
@@ -85,11 +90,24 @@ var FadeOutEaseOut = false;
 	ApplyFadeInCheck.preferredSize = ApplyFadeOutCheck.preferredSize;
 
 	// 実行ボタン
-	var group = thisObj.add("group");
+	var group = group_FadeInOut.add("group");
 	group.alignChildren = ["fill", "top"];
 	var btn = group.add("button", undefined, "実行");
 	btn.onClick = function () { EasyFader(); return; };
 	
+	// UIグループ作成
+	var group_SetInOutTime = thisObj.add("panel", undefined, "イン/アウト点をカーソル位置に移動");
+	group_SetInOutTime.orientation = "row";
+	group_SetInOutTime.alignChildren = ["left", "top"];
+
+	// ボタン: In点を現在位置にスライド
+	var btn = group_SetInOutTime.add("button", undefined, "|←");
+	btn.onClick = function () { SetInPointToCurrentTime(); return; };
+
+	// ボタン: Out点を現在位置にスライド
+	var btn = group_SetInOutTime.add("button", undefined, "→|");
+	btn.onClick = function () { SetOutPointToCurrentTime(); return; };
+
 	// サイズ変更に対応
 	thisObj.layout.layout(true);
 	thisObj.layout.resize();
@@ -97,21 +115,32 @@ var FadeOutEaseOut = false;
 
 })(this);
 
-function EasyFader()
-{
+/*
+ 選択されたレイヤーを取得する
+ */
+ function getActiveLayers() {
 	var comp = app.project.activeItem;
- 
-	if((comp === null) || !(comp instanceof CompItem)) {
-		alert("コンポジションを開いて下さい。");
-		return false;
+	if ((comp === null) || !(comp instanceof CompItem)) {
+		return [];
 	}
 
 	var layers = comp.selectedLayers;
 	if (layers.length == 0 || layers[0] == null) {
-		alert("レイヤーを選択してから実行して下さい。");
+		return [];
+	}
+
+	return layers;
+}
+
+function EasyFader() {
+	var layers = getActiveLayers();
+	if (layers.length == 0) {
+		alert("レイヤーを選択して下さい。");
 		return false;
 	}
 
+	var comp = app.project.activeItem;
+ 
 	var frameDuration = comp.frameDuration;
 	var easeIn = new KeyframeEase(0, 33);
 	var easeOut = new KeyframeEase(0, 33);
@@ -164,6 +193,64 @@ function EasyFader()
 				if (FadeOutEaseOut) opacity.setTemporalEaseAtKey(k4, [easeOut], [easeOut]);
 			}
 		}
+	}
+
+	app.endUndoGroup();
+}
+
+function SetInPointToCurrentTime() {
+	var layers = getActiveLayers();
+	if (layers.length == 0) {
+		alert("レイヤーを選択して下さい。");
+		return false;
+	}
+
+	var comp = app.project.activeItem;
+
+	// 最初のIn点を取得する
+	var FirstInPoint = null;
+	for (var i = 0; i < layers.length; ++i) {
+		var layer = layers[i];
+		FirstInPoint = FirstInPoint == null ? layer.inPoint : Math.min(FirstInPoint, layer.inPoint);
+	}
+	var offset = comp.time - FirstInPoint;
+
+	// アンドゥグループを開始
+	app.beginUndoGroup("Set In Point To Current Time");
+
+	// レイヤーごとに処理を実行する
+	for (var i = 0; i < layers.length; ++i) {
+		var layer = layers[i];
+		layer.startTime += offset;
+	}
+
+	app.endUndoGroup();
+}
+
+function SetOutPointToCurrentTime() {
+	var layers = getActiveLayers();
+	if (layers.length == 0) {
+		alert("レイヤーを選択して下さい。");
+		return false;
+	}
+
+	var comp = app.project.activeItem;
+
+	// 最後のOut点を取得する
+	var LastOutPoint = null;
+	for (var i = 0; i < layers.length; ++i) {
+		var layer = layers[i];
+		LastOutPoint = LastOutPoint == null ? layer.outPoint : Math.max(LastOutPoint, layer.outPoint);
+	}
+	var offset = comp.time - LastOutPoint;
+
+	// アンドゥグループを開始
+	app.beginUndoGroup("Set Out Point To Current Time");
+
+	// レイヤーごとに処理を実行する
+	for (var i = 0; i < layers.length; ++i) {
+		var layer = layers[i];
+		layer.startTime += offset;
 	}
 
 	app.endUndoGroup();
