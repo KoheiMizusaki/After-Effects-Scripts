@@ -155,9 +155,21 @@ function GeneratePuppetRig()
 	
 		var pins = atom.property("ADBE FreePin3 PosPins");
 		var pinList = [];
-	
+
+		//ピン名が重複している場合、末尾に番号を付加するフラグを設定する
+		var newLayerNameUseNumber1 = [];
+		for (var j = pins.numProperties; j >= 1; --j) {
+			pinName = RigNamePrefix + pins.property(j).name;
+			if(newLayerNameUseNumber1[pinName] === undefined) {
+				newLayerNameUseNumber1[pinName] = 0;
+			} else {
+				++newLayerNameUseNumber1[pinName]
+			}
+		}
+
 		for (var j = pins.numProperties; j >= 1; --j) {
 			var pin = pins.property(j);
+			pinList[j] = pin;
 
 			// ピンタイプが位置(1)以外の場合はスキップ
 			if(pin.property("ADBE FreePin3 PosPin Type").value != 1) continue;
@@ -178,22 +190,38 @@ function GeneratePuppetRig()
 			newLayerName = newLayerBaseName;
 			layerNameFixed = false;
 
+			loopLimit = 100;
+
 			//レイヤー名が重複しなくなるまで繰り返す
-			while(!layerNameFixed) {
-				//レイヤー名リストのキー名に同一名のレイヤーが存在する場合
-				if(layerNameNumbers[newLayerName] !== undefined) {
-					//末尾に追加する数字を加算し、末尾に番号を付加した新しいレイヤー名を設定する
-					++layerNameNumbers[newLayerName];
-					newLayerName = newLayerBaseName + '_' + layerNameNumbers[newLayerName];
+			while(
+				!layerNameFixed
+				//&& loopLimit
+			) {
+				//末尾番号を使用する、かつ、ベースレイヤー名と同一のレイヤーが存在しない場合
+				if(
+					newLayerNameUseNumber1[newLayerBaseName] &&
+					layerNameNumbers[newLayerBaseName] === undefined
+				) {
+					//ベースレイヤー名のナンバーを1に設定し、新規レイヤー名に番号を付加する
+					layerNameNumbers[newLayerBaseName] = 1;
+					newLayerName = newLayerBaseName + '_' + layerNameNumbers[newLayerBaseName];
 				}
-				//配列キー名に同一名のレイヤーが存在しない場合
-				else {
+
+				//同一名のレイヤーが存在しない場合
+				if(layerNameNumbers[newLayerName] === undefined) {
 					//レイヤー名リストに新しいレイヤー名を追加する
-					layerNameNumbers[newLayerName] = 0;
+					layerNameNumbers[newLayerName] = 1;
 
 					//レイヤー名決定フラグを true にする
 					layerNameFixed = true;
 				}
+				//同一名のレイヤーが存在する場合
+				else {
+					//末尾に追加する数字を加算し、末尾に番号を付加した新しいレイヤー名を設定する
+					++layerNameNumbers[newLayerBaseName];
+					newLayerName = newLayerBaseName + '_' + layerNameNumbers[newLayerBaseName];
+				}
+				--loopLimit;
 			}
 
 			newLayer.name = newLayerName;
